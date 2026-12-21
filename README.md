@@ -139,6 +139,144 @@ Headers: {"Alt-Svc":["h3=\":443\"; ma=2592000,h3-29=\":443\"; ma=2592000"],"Cont
 }
 ```
 
+## ⚠️ Ошибка HTTP 429 Too Many Requests / RESOURCE_EXHAUSTED
+
+При отправке промпта в Antigravity появляется ошибка исчерпания квоты:
+
+```
+Error: HTTP 429 Too Many Requests
+{
+  "error": {
+    "code": 429,
+    "message": "Resource has been exhausted (e.g. check quota).",
+    "status": "RESOURCE_EXHAUSTED"
+  }
+}
+```
+
+Полный вид с Sherlog:
+```
+Error: HTTP 429 Too Many Requests
+Sherlog:
+TraceID: 0xe83b93ad455d1950
+Headers: {"Alt-Svc":["h3=\":443\"; ma=2592000,h3-29=\":443\"; ma=2592000"],"Content-Length":["139"],"Content-Type":["text/event-stream"],"Date":["Sun, 06 Sep 2026 10:44:19 GMT"],"Server":["ESF"],"Server-Timing":["gfet4t7; dur=502"],"Vary":["Origin","X-Origin","Referer"],"X-Cloudaicompanion-Trace-Id":["e83b93ad455d1950"],"X-Content-Type-Options":["nosniff"],"X-Frame-Options":["SAMEORIGIN"],"X-Xss-Protection":["0"]}
+```
+
+**Решение:** сброс папки данных Antigravity (чистая конфигурация + свежие токены), затем опциональное восстановление диалогов из бэкапа. Ниже — полные гайды для Windows, macOS и Linux.
+
+> **Antigravity vs Antigravity IDE:** папка данных называется `Antigravity` для Antigravity 2.0 и `Antigravity IDE` для Antigravity IDE. В командах ниже подставляйте своё название. Дальше для краткости используется `Antigravity`.
+
+### Windows (полный гайд)
+
+**1.** Полностью закройте Antigravity (трей → `Quit` / `Выход`, проверьте в Диспетчере задач, что нет процессов `Antigravity`).
+
+**2.** Откройте `%appdata%` (`Win+R` → введите `%appdata%` → `Enter`). Видите папку `Antigravity` — переместите её в безопасное место, например на Рабочий стол:
+```powershell
+Move-Item "$env:APPDATA\Antigravity" "$env:USERPROFILE\Desktop\Antigravity-backup"
+```
+
+**3.** Запустите Antigravity, авторизуйтесь, отправьте тестовый промпт для проверки связи. Ошибка 429 должна уйти.
+
+**4.** Если всё ОК — закройте Antigravity.
+
+**5.** *(Опционально, восстановление диалогов)* Нам нужны только чаты:
+- `User\globalStorage` (ваши чаты)
+- `User\workspaceStorage`
+
+Antigravity уже создал новую чистую папку `%appdata%\Antigravity` при запуске из п. 3. Удалите в ней только эти две папки и скопируйте их из бэкапа:
+```powershell
+Remove-Item -Recurse -Force "$env:APPDATA\Antigravity\User\globalStorage"
+Remove-Item -Recurse -Force "$env:APPDATA\Antigravity\User\workspaceStorage"
+
+Copy-Item -Recurse "$env:USERPROFILE\Desktop\Antigravity-backup\User\globalStorage" "$env:APPDATA\Antigravity\User\"
+Copy-Item -Recurse "$env:USERPROFILE\Desktop\Antigravity-backup\User\workspaceStorage" "$env:APPDATA\Antigravity\User\"
+```
+
+> ⚠️ **Не копируйте** файл `settings.json` из бэкапа — иначе вернёте старую проблемную конфигурацию.
+
+**6.** Запустите Antigravity, проверьте диалоги и отправьте промпт. Если всё работает — удалите бэкап:
+```powershell
+Remove-Item -Recurse -Force "$env:USERPROFILE\Desktop\Antigravity-backup"
+```
+
+### macOS (полный гайд)
+
+**1.** Полностью закройте Antigravity (`Cmd+Q`, проверьте, что точки под иконкой в Dock нет).
+
+**2.** Переместите папку данных в безопасное место:
+```bash
+mv ~/Library/Application\ Support/Antigravity ~/Desktop/Antigravity-backup
+```
+
+**3.** Запустите Antigravity, авторизуйтесь, отправьте тестовый промпт — ошибка 429 должна уйти.
+
+**4.** Если всё ОК — закройте Antigravity (`Cmd+Q`).
+
+**5.** *(Опционально, восстановление диалогов)* Antigravity уже создал новую чистую папку `~/Library/Application Support/Antigravity` при запуске из п. 3. Удалите в ней только хранилища чатов и скопируйте их из бэкапа:
+```bash
+rm -rf ~/Library/Application\ Support/Antigravity/User/globalStorage
+rm -rf ~/Library/Application\ Support/Antigravity/User/workspaceStorage
+
+cp -a ~/Desktop/Antigravity-backup/User/globalStorage ~/Library/Application\ Support/Antigravity/User/
+cp -a ~/Desktop/Antigravity-backup/User/workspaceStorage ~/Library/Application\ Support/Antigravity/User/
+```
+
+> ⚠️ **Не копируйте** файл `settings.json` из бэкапа — иначе вернёте старую проблемную конфигурацию.
+
+**6.** Запустите Antigravity, проверьте диалоги и отправьте промпт. Если всё работает — удалите бэкап:
+```bash
+rm -rf ~/Desktop/Antigravity-backup
+```
+
+### Linux (полный гайд)
+
+Папка данных на Linux: `${XDG_CONFIG_HOME:-~/.config}/Antigravity` (обычно `~/.config/Antigravity`).
+
+**1.** Полностью закройте Antigravity:
+```bash
+pkill -f -i antigravity; sleep 2; pgrep -a -i antigravity || echo "closed"
+```
+
+**2.** Переместите папку данных в безопасное место:
+```bash
+# стандартный путь
+mv ~/.config/Antigravity ~/Antigravity-backup
+
+# если задан XDG_CONFIG_HOME:
+# mv "${XDG_CONFIG_HOME:-$HOME/.config}/Antigravity" ~/Antigravity-backup
+ls -d ~/Antigravity-backup
+```
+
+**3.** Запустите Antigravity, авторизуйтесь, отправьте тестовый промпт — ошибка 429 должна уйти.
+
+**4.** Если всё ОК — закройте Antigravity (п. 1).
+
+**5.** *(Опционально, восстановление диалогов)* Antigravity уже создал новую чистую папку `~/.config/Antigravity` при запуске из п. 3. Удалите в ней только хранилища чатов и скопируйте их из бэкапа:
+```bash
+rm -rf ~/.config/Antigravity/User/globalStorage
+rm -rf ~/.config/Antigravity/User/workspaceStorage
+
+cp -a ~/Antigravity-backup/User/globalStorage ~/.config/Antigravity/User/
+cp -a ~/Antigravity-backup/User/workspaceStorage ~/.config/Antigravity/User/
+```
+
+> ⚠️ **Не копируйте** файл `settings.json` из бэкапа — иначе вернёте старую проблемную конфигурацию.
+
+**6.** Запустите Antigravity, проверьте диалоги и отправьте промпт. Если всё работает — удалите бэкап:
+```bash
+rm -rf ~/Antigravity-backup
+```
+
+### Почему это работает
+
+При перемещении папки данных Antigravity создаёт новую конфигурацию с нуля — свежие токены, чистая квота. Старая привязка к исчерпанной квоте сбрасывается.
+
+### Примечание для пользователей с применённым патчем
+
+Патч модифицирует `main.js` внутри установленного приложения (на macOS — внутри `.app`-бандла) — он **не затрагивается** при перемещении папки данных, поэтому повторный патч не требуется.
+
+Единственное, что сбрасывается — runtime workaround в `settings.json`. Если после сброса данных появятся проблемы — запустите патчер ещё раз (пункт 1 в меню). Патчер обнаружит, что `main.js` уже пропатчен, и применит только settings workaround.
+
 ## ⚠️ Ошибка лицензии Antigravity CLI (#3501)
 Если в Antigravity CLI (`agy`) появляется ошибка `You do not have a valid license of this product`, это не проблема локального патча и не экран `Eligibility Check`.
 
@@ -194,6 +332,7 @@ Trajectory ID: d3ee4302-4213-40f9-9ac5-42e83e38a5ce
 - Поддержка Linux: поиск по `/usr/share/antigravity-ide`, определение версии через `dpkg`, `rpm` и `package.json`.
 - Поддержка macOS: поиск `.app`-бандла в `/Applications` и `~/Applications`, ad-hoc переподпись после изменения `main.js`.
 - Создание резервной копии перед изменениями.
+- **Атомарная замена бинарей на POSIX** — `agy` и `language_server` на Linux/macOS записываются через временный файл (`tempfile.mkstemp` в той же директории, O_EXCL) и `os.replace`: запущенный процесс не блокирует патч (нет `ETXTBSY` / «Permission denied» из-за занятого бинаря), файл сохраняет права (`+x` не слетает), owner/group оригинала; временный файл удаляется при любой ошибке, а симлинки патчиться отказывается. Общая логика — `source/patcher/utils/atomic.py`.
 - Применение и откат патча через простое меню.
 - Поддержка путей `resources/app/out/main.js` и `resources/app/main.js`.
 - Цветной вывод и попытка автоматического повышения прав (UAC на Windows, предложение `sudo` на Linux).
@@ -212,7 +351,7 @@ Trajectory ID: d3ee4302-4213-40f9-9ac5-42e83e38a5ce
 | `1` Antigravity IDE patch | Применить патч к `main.js` для Antigravity IDE (bypass region lock) |
 | `2` Antigravity 2.0 patch | Применить патч к бинарному файлу `language_server` (Antigravity Manager) |
 | `3` Antigravity CLI (agy) patch | Применить патч к бинарю `agy`/`agy.exe` (unlock agy tool) |
-| `4` Antigravity VS Code Patch | Патч `extension.js` расширения `google.google-antigravity` + бинаря `~/.gemini/bin/antigravity` |
+| `4` Antigravity VS Code Patch | Патч `extension.js` расширения `google.google-antigravity` + бинаря `~/.gemini/bin/antigravity` (требует установленный и запатченный Antigravity 2.0) |
 | **RESTORE** | |
 | `5` Antigravity IDE | Восстановить оригинальный `main.js` для Antigravity IDE из бэкапа |
 | `6` Antigravity 2.0 | Восстановить оригинальный `language_server` из бэкапа |
@@ -250,7 +389,7 @@ python3 main.py /usr/local/bin/agy
 
 Если `main.js` или `language_server` находится рядом со скриптом, путь указывать не нужно — они будут найдены автоматически.
 
-> **macOS:** если `Antigravity IDE.app` лежит в `/Applications`, запись потребует `sudo` (скрипт сам предложит перезапуск). Для установки в `~/Applications` или пользовательскую директорию `sudo` не нужен. После успешного патча `.app` автоматически переподписывается ad-hoc подписью (`codesign --force --deep --sign -`) — без этого Electron с Hardened Runtime не запустится на macOS.
+> **macOS:** если `Antigravity IDE.app` лежит в `/Applications`, запись потребует `sudo` (скрипт сам предложит перезапуск). Для установки в `~/Applications` или пользовательскую директорию `sudo` не нужен. После успешного патча `.app` автоматически переподписывается ad-hoc подписью (`/usr/bin/codesign --force --deep --sign -`) — без этого Electron с Hardened Runtime не запустится на macOS. Сканирование подписанных Mach-O выполняется чтением в память (без `mmap`), чтобы ядро не завершало процесс CODESIGNING SIGKILL при проверке уже пропатченного бинаря. Снятие `com.apple.quarantine` выполняется встроенной утилитой `/usr/bin/xattr` — дополнительные Python-пакеты не нужны.
 
 ### 🍎 Использование на macOS
 
@@ -336,6 +475,7 @@ Antigravity Manager (`language_server` или `language_server.exe`) — бэк�
 
 В результате возвращаемое значение `hasValidAuth` всегда принудительно выставляется в `true`, снимая блокировку.
 Патч обратим через **RESTORE → `6`** восстановлением оригинального бинарника из `.agybak`.
+Запись на POSIX выполняется так же атомарно, как и для `agy` (временный файл + `os.replace`, сохранение `+x` и владельца), а работающий `language_server` не блокирует патч.
 
 ### Патч для Antigravity CLI (agy)
 
@@ -365,20 +505,25 @@ Antigravity CLI — отдельный Go-бинарь (`agy.exe` на Windows, 
    tbnz w1, #0, eligible    ; xx xx xx 37     <-- если бит 0 != 0 → GOOD
    bl   failure_builder      ; xx xx xx 97     <-- BAD: построение ошибки
    ```
-2. Патчер заменяет загрузку флага `ldrb w1,[x0,#8]` на `mov w1,#1` (`21 00 80 52`), поэтому существующий `tbnz` всегда выбирает ветку «eligible». `MultiGate` автоматически выбирает x64- или arm64-сигнатуру.
+2. Патчер заменяет загрузку флага `ldrb w1,[x0,#8]` на `mov w1,#1` (`21 00 80 52`), поэтому существующий `tbnz` всегда выбирает ветку «eligible». `MultiGate` автоматически выбирает x64- или arm64-сигнатуру. Единый строгий ARM64-гейт покрывает оба известных хвоста: классический (`x0`/`x1`/`x2` → `[sp,#0x90]`/`[sp,#0x60]`/`[sp,#0x80]`) и из сборки macOS (`x0`/`x1`/`x2`/`x3` → `[sp,#0x98]`/`[sp,#0x60]`/`[sp,#0x88]`/`[sp,#0x58]`). Начиная с CLI 1.2.7 проверка перекомпилирована без внешнего `cbnz` (`cbz x0` → `ldrb w4,[x0,#8]` → `tbnz w4,#0` → `ldp x4,x5,[x0,#0x48]`) — её покрывает отдельный гейт `eligibility screen off (arm64, w4)` с фиксом `mov w4,#1` (`24 00 80 52`). Плюс в функции экрана есть инлайн-проверка (`cbnz x1` → `cbz x0` → `ldrb w2,[x0,#8]` → `tbnz w2,#0` → `bl`) — её покрывает гейт `eligibility screen off (arm64, w2)` с фиксом `mov w2,#1` (`22 00 80 52`); без него экран `Eligibility check failed:` выживает даже с пропатченным w4. `MultiGate` собирает совпадения **всех** суб-гейтов (`resolve_all`) — в 1.2.7 патчатся оба сайта. Совместимость со свежими билдами автоматически проверяется тестом `test-agy/test_cli_releases.py`, который скачивает все архивы последнего релиза.
 
 #### Общие шаги
 3. Перед записью создаётся резервная копия `agy.exe.agybak` (или `agy.agybak` на POSIX). Если существующий бэкап устарел (приложение автообновилось), он автоматически обновляется — stale-копии не хранятся.
-4. На macOS после модификации бинарь переподписывается ad-hoc (как и в случае с `.app`).
+4. На Linux/macOS запись выполняется атомарно: новые байты пишутся во временный файл (`tempfile.mkstemp`, O_EXCL) в той же директории, после `fsync` он переименовывается поверх целевого через `os.replace` с сохранением прав, владельца и группы оригинала. Запущенный `agy` не мешает патчу — ядро продолжает исполнять старый inode, а последующие запуски получают новый бинарь. На Windows запись идёт напрямую в файл.
+5. На macOS после модификации бинарь переподписывается ad-hoc (как и в случае с `.app`).
 
 **Безопасность патча:**
 - Если байтовая сигнатура не найдена в бинаре (неизвестная/неподдерживаемая версия), патчер **отказывается патчить** и ничего не меняет — выводится «signature not found (unsupported version?)».
+- Перед записью каждый патч валидируется: смещение не отрицательное, патч не выходит за границы файла и не меняет его размер.
+- Патчинг симлинков запрещён: цель обязана быть обычным файлом, иначе патчер отказывается выполнять запись.
 - Если сигнатура встречается несколько раз (Go может компилировать одну функцию в нескольких экземплярах), патчер применяет фикс ко **всем** вхождениям — они идентичны на уровне машинного кода.
 - Откат выполняется через **RESTORE → `7`** (Antigravity CLI) восстановлением из `.agybak`.
 
 > **Примечание по платформам:** сигнатуры для x86-64 проверены под Windows и Intel macOS, для ARM64 — под Apple Silicon macOS. Discovery ищет бинарь кроссплатформенно (`PATH`, scoop на Windows, `/usr/local/bin`, `/opt/antigravity/bin`, `~/.local/bin` на POSIX). На Linux бинарь `agy` может быть скомпилирован иначе, и сигнатура может не совпасть — в этом случае патч честно сообщит об этом без модификации файла.
 
 ### Патч для расширения Google Antigravity (VS Code)
+
+> **⚠️ Важно:** для корректного патча VS Code расширения (`PATCH → 4`) нужен установленный и уже запатченный Antigravity 2.0 (`PATCH → 2` — патч `language_server`). Сначала установите Antigravity 2.0, примените к нему патч, и только потом патчите расширение `google.google-antigravity` в VS Code.
 
 Расширение `google.google-antigravity` для VS Code при каждом запуске проверяет версию бэкенд-бинаря и перекачивает его с release-сервера Google. Патчер вносит два изменения в `extension.js` расширения:
 
@@ -588,7 +733,7 @@ xcode-select --install
 - `source/patcher/` — основной исходный код патчера с модульной архитектурой:
   - `constants.py` — глобальные константы, регулярные выражения, версии.
   - `cli.py` — консольный интерфейс пользователя, меню и обработка ввода.
-  - `utils/` — системные вспомогательные утилиты (цвета консоли, права администратора, POSIX-права, хэширование файлов).
+  - `utils/` — системные вспомогательные утилиты (цвета консоли, права администратора, POSIX-права, хэширование файлов, атомарная замена бинарей `atomic.py`).
   - `ide/` — логика поиска и патчинга непосредственно Antigravity IDE (файлы `main.js`).
   - `agy/` — логика поиска и байт-сигнатурного патчинга бинаря Antigravity CLI (`agy`/`agy.exe`).
   - `manager/` — логика поиска и байт-сигнатурного патчинга бинаря Antigravity Manager (`language_server`/`language_server.exe`).
